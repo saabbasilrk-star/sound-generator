@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Sound Generator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(120deg, #e0c3fc 0%, #8ec5fc 100%);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .container {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px #d1c4e9;
+      padding: 2em 2.5em;
+      min-width: 320px;
+      max-width: 400px;
+    }
+    h1 {
+      color: #4b006e;
+      text-align: center;
+      margin-bottom: 1em;
+    }
+    label {
+      display: block;
+      margin-top: 1em;
+      font-weight: bold;
+      color: #4b006e;
+    }
+    input, select {
+      width: 100%;
+      padding: 0.5em;
+      margin-top: 0.3em;
+      border-radius: 6px;
+      border: 1px solid #8ec5fc;
+      font-size: 1em;
+    }
+    button {
+      margin-top: 1.5em;
+      padding: 0.7em 1.5em;
+      font-size: 1.1em;
+      background: linear-gradient(90deg, #8ec5fc 0%, #e0c3fc 100%);
+      border: none;
+      border-radius: 6px;
+      color: #4b006e;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 6px #d1c4e9;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: linear-gradient(90deg, #e0c3fc 0%, #8ec5fc 100%);
+    }
+    .footer {
+      margin-top: 2em;
+      color: #4b006e;
+      font-size: 0.9em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Advanced Sound Generator</h1>
+    <label for="freqs">Frequencies (comma separated, Hz):</label>
+    <input type="text" id="freqs" value="440,880,1000">
+
+    <label for="duration">Duration (seconds):</label>
+    <input type="number" id="duration" value="1" min="0.1" step="0.1">
+
+    <label for="volume">Volume (0.0 to 1.0):</label>
+    <input type="number" id="volume" value="0.5" min="0" max="1" step="0.01">
+
+    <label for="waveform">Waveform:</label>
+    <select id="waveform">
+      <option value="sine">Sine</option>
+      <option value="square">Square</option>
+      <option value="sawtooth">Sawtooth</option>
+      <option value="triangle">Triangle</option>
+    </select>
+
+    <label for="playmode">Play Mode:</label>
+    <select id="playmode">
+      <option value="sequential">Sequential</option>
+      <option value="simultaneous">Simultaneous</option>
+    </select>
+
+    <button onclick="playTones()">Play Tones</button>
+  </div>
+  <div class="footer">Powered by Web Audio API</div>
+  <script>
+    function playTones() {
+      const freqs = document.getElementById('freqs').value.split(',').map(f => parseFloat(f.trim())).filter(f => !isNaN(f));
+      const duration = parseFloat(document.getElementById('duration').value);
+      const volume = parseFloat(document.getElementById('volume').value);
+      const waveform = document.getElementById('waveform').value;
+      const playmode = document.getElementById('playmode').value;
+      if (freqs.length === 0 || isNaN(duration) || isNaN(volume)) {
+        alert('Please enter valid frequencies, duration, and volume.');
+        return;
+      }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (playmode === 'sequential') {
+        let idx = 0;
+        function playNext() {
+          if (idx >= freqs.length) {
+            ctx.close();
+            return;
+          }
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = waveform;
+          osc.frequency.value = freqs[idx];
+          gain.gain.value = volume;
+          osc.connect(gain).connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+          osc.onended = function() {
+            idx++;
+            playNext();
+          };
+        }
+        playNext();
+      } else {
+        // Simultaneous
+        const oscs = [];
+        const gain = ctx.createGain();
+        gain.gain.value = volume / freqs.length;
+        gain.connect(ctx.destination);
+        freqs.forEach(f => {
+          const osc = ctx.createOscillator();
+          osc.type = waveform;
+          osc.frequency.value = f;
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+          oscs.push(osc);
+        });
+        setTimeout(() => ctx.close(), duration * 1000 + 100);
+      }
+    }
+  </script>
+</body>
+</html>
